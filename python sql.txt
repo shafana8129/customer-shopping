@@ -1,0 +1,63 @@
+# 1:Data Loading: Imported the dataset using pandas. 
+
+import pandas as pd
+df = pd.read_csv('customer_shopping_behavior.csv')
+print(df)
+
+# 2:Initial Exploration: Used df.info() to check structure and .describe() for 
+summary statistics.
+
+print(df.describe())
+
+# 3: Missing Data Handling: Checked for null values and imputed missing values in the 
+Review Rating column using the median rating of each product category.
+
+df['Review Rating'] = df.groupby('Category')['Review Rating'].transform(lambda x: x.fillna(x.median()))
+print(df['Review Rating'].isna().sum())
+
+# 4:Column Standardization: Renamed columns to snake case for better readability and 
+documentation. 
+
+df.columns = df.columns.str.lower().str.replace(' ', '_')
+print(df.columns)
+
+# 5:Feature Engineering: 
+○ Created age_group column by binning customer ages. 
+○ Created purchase_frequency_days column from purchase data.
+
+bins = [0, 25, 45, 65, 100]
+labels = ['Youth (<=25)', 'Adult (26-45)', 'Middle Age (46-65)', 'Senior (65+)']
+df['age_group'] = pd.cut(df['age'], bins=bins, labels=labels, right=True)
+
+df['purchase_frequency_days'] = df['previous_purchases'].replace(0, 1)
+df['purchase_frequency_days'] = 365 / df['purchase_frequency_days']
+
+print(df[['age', 'age_group', 'previous_purchases', 'purchase_frequency_days']].head())
+
+# 6:Data Consistency Check: Verified if discount_applied and promo_code_used 
+were redundant; dropped promo_code_used. 
+
+
+print(pd.crosstab(df['discount_applied'], df['promo_code_used']))
+
+df = df.drop(columns=['promo_code_used'])
+
+print(df.columns)
+
+# 7:Database Integration: Connected Python script to PostgreSQL and loaded the cleaned 
+DataFrame into the database for SQL analysis. 
+
+
+from sqlalchemy import create_engine
+
+username = "root"
+password = "root"
+host = "localhost"
+port = "3306"
+database = "customer_shopping"
+
+engine = create_engine(f"mysql+pymysql://{username}:{password}@{host}:{port}/{database}")
+
+table_name = "customer"  
+df.to_sql(table_name, engine, if_exists="replace", index=False)
+pd.read_sql("SELECT * FROM customer LIMIT 5;", engine)
